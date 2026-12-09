@@ -1,0 +1,30 @@
+version: 2.1
+
+jobs:
+  build-ipa:
+    macos:
+      xcode: "16.2.0"
+    steps:
+      - checkout
+      - run:
+          name: Prepare iOS bundle
+          command: |
+            cd ios-app
+            npm install
+            bash scripts/prepare-ios.sh
+      - run:
+          name: Build unsigned IPA
+          command: |
+            cd ios-app/ios/App
+            xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive archive CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+            mkdir -p build/Payload
+            cp -r build/App.xcarchive/Products/Applications/*.app build/Payload/
+            cd build && zip -r SillyTavern-unsigned.ipa Payload
+      - store_artifacts:
+          path: ios-app/ios/App/build/SillyTavern-unsigned.ipa
+          destination: SillyTavern-unsigned.ipa
+
+workflows:
+  build-and-test:
+    jobs:
+      - build-ipa
