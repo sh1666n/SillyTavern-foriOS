@@ -10,6 +10,10 @@ workflows:
         script: |
           cd ios-app
           npm install
+          npm install --no-save isomorphic-git
+          if grep -q "esbuild " scripts/prepare-ios.sh; then
+            sed -i.bak 's/esbuild /esbuild --external:isomorphic-git --external:isomorphic-git\/http\/node /g' scripts/prepare-ios.sh
+          fi
           bash scripts/prepare-ios.sh
       - name: Build unsigned IPA
         script: |
