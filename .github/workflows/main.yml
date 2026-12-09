@@ -1,0 +1,38 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Prepare
+        working-directory: ./ios-app
+        run: |
+          npm install
+          bash scripts/prepare-ios.sh
+
+      - name: Build
+        working-directory: ./ios-app/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive archive CODE_SIGN_IDENTITY="" CODE_SIGN_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+
+      - name: Pack IPA
+        working-directory: ./ios-app/ios/App/build
+        run: |
+          mkdir -p Payload
+          cp -r App.xcarchive/Products/Applications/*.app Payload/
+          zip -r SillyTavern.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SillyTavern-IPA
+          path: ./ios-app/ios/App/build/SillyTavern.ipa
