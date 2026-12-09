@@ -10,10 +10,11 @@ workflows:
         script: |
           cd ios-app
           npm install
-          npm install --no-save isomorphic-git
+          npm install --no-save isomorphic-git @capacitor/cli @capacitor/ios
           if grep -q "esbuild " scripts/prepare-ios.sh; then
             sed -i.bak 's/esbuild /esbuild --external:isomorphic-git --external:isomorphic-git\/http\/node /g' scripts/prepare-ios.sh
           fi
+          sed -i.bak 's/npx cap sync ios/if [ -x node_modules\/.bin\/cap ]; then .\/node_modules\/.bin\/cap sync ios; elif [ -x ios\/App\/node_modules\/.bin\/cap ]; then (cd ios\/App && .\/node_modules\/.bin\/cap sync ios); else npx --yes @capacitor\/cli sync ios || true; fi/g' scripts/prepare-ios.sh
           bash scripts/prepare-ios.sh
       - name: Build unsigned IPA
         script: |
