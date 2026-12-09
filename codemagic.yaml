@@ -8,20 +8,46 @@ workflows:
     scripts:
       - name: Prepare iOS bundle
         script: |
-          cd ios-app
-          npm install
-          npm install --no-save isomorphic-git @capacitor/cli @capacitor/ios
+          set -e
+          ROOT_DIR=$(pwd)
+
+          if [ -f "$ROOT_DIR/package.json" ]; then
+            npm install --no-audit --no-fund --ignore-scripts
+          fi
+          npm install --no-save --no-audit --no-fund --ignore-scripts webpack webpack-cli
+
+          cd "$ROOT_DIR/ios-app"
+          npm install --no-audit --no-fund --ignore-scripts
+          npm install --no-save --no-audit --no-fund --ignore-scripts isomorphic-git @capacitor/cli @capacitor/ios
+
           if grep -q "esbuild " scripts/prepare-ios.sh; then
             sed -i.bak 's/esbuild /esbuild --external:isomorphic-git --external:isomorphic-git\/http\/node /g' scripts/prepare-ios.sh
           fi
+
           sed -i.bak 's/npx cap sync ios/if [ -x node_modules\/.bin\/cap ]; then .\/node_modules\/.bin\/cap sync ios; elif [ -x ios\/App\/node_modules\/.bin\/cap ]; then (cd ios\/App && .\/node_modules\/.bin\/cap sync ios); else npx --yes @capacitor\/cli sync ios || true; fi/g' scripts/prepare-ios.sh
+
           bash scripts/prepare-ios.sh
       - name: Build unsigned IPA
         script: |
+          set -e
           cd ios-app/ios/App
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive archive CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/App.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
+          rm -rf build/Payload
           mkdir -p build/Payload
-          cp -r build/App.xcarchive/Products/Applications/*.app build/Payload/
-          cd build && zip -r SillyTavern-unsigned.ipa Payload
+          cp -R build/App.xcarchive/Products/Applications/*.app build/Payload/
+          cd build
+          rm -f SillyTavern-unsigned.ipa
+          zip -r SillyTavern-unsigned.ipa Payload
     artifacts:
       - ios-app/ios/App/build/SillyTavern-unsigned.ipa
